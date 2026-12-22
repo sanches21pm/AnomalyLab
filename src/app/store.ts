@@ -1,6 +1,7 @@
 import { configureStore,createAsyncThunk,createSlice,type PayloadAction } from '@reduxjs/toolkit';
 import {api} from '../shared/lib/api';
 import {uid} from '../shared/lib/types';
+import {roleForEmail,type Role} from '../shared/lib/permissions';
 import type {Dataset,Experiment,AsyncState,Notice,Profile,Algorithm} from '../shared/lib/types';
 export const fetchDatasets=createAsyncThunk('datasets/fetch',api.getDatasets);
 export const createDataset=createAsyncThunk('datasets/create',api.addDataset);
@@ -14,13 +15,13 @@ const NOTIFICATIONS_KEY='anomalylab.notifications.v1';const PROFILE_KEY='anomaly
 function persisted<T>(key:string,fallback:T):T {try {const r=localStorage.getItem(key);return r?JSON.parse(r) as T:fallback}catch{return fallback}}
 const notificationSlice=createSlice({name:'notifications',initialState:persisted<Notice[]>(NOTIFICATIONS_KEY,[{id:'welcome',title:'Welcome to AnomalyLab',message:'Explore the demo datasets and comparative metrics.',level:'info',read:false,createdAt:new Date().toISOString()}]),reducers:{notify:(s,a:PayloadAction<{title:string,message:string,level:Notice['level']}>)=>{s.unshift({...a.payload,id:uid(),read:false,createdAt:new Date().toISOString()});if(s.length>50)s.pop()},markRead:(s,a:PayloadAction<string>)=>{const item=s.find(x=>x.id===a.payload);if(item)item.read=true},markAllRead:s=>{s.forEach(n=>{n.read=true})},clearNotifications:s=>{s.splice(0,s.length)}}});
 const profileSlice=createSlice({name:'profile',initialState:persisted<Profile>(PROFILE_KEY,{name:'Researcher',email:'researcher@example.com',role:'Research Analyst'}),reducers:{updateProfile:(_s,a:PayloadAction<Profile>)=>a.payload}});
-type Prefs={notifications:boolean,compact:boolean,simulateError:boolean};
-const settingsSlice=createSlice({name:'settings',initialState:persisted<Prefs>(SETTINGS_KEY,{notifications:true,compact:false,simulateError:false}),reducers:{updateSettings:(s,a:PayloadAction<Partial<Prefs>>)=>({...s,...a.payload})}});
-const authSlice=createSlice({name:'auth',initialState:{authenticated:sessionStorage.getItem('anomalylab.auth')==='true'},reducers:{signIn:s=>{s.authenticated=true;sessionStorage.setItem('anomalylab.auth','true')},signOut:s=>{s.authenticated=false;sessionStorage.removeItem('anomalylab.auth')}}});
+type Prefs={notifications:boolean,compact:boolean,simulateError:boolean,theme:'light'|'dark'};
+const settingsSlice=createSlice({name:'settings',initialState:persisted<Prefs>(SETTINGS_KEY,{notifications:true,compact:false,simulateError:false,theme:'light'}),reducers:{updateSettings:(s,a:PayloadAction<Partial<Prefs>>)=>({...s,...a.payload})}});
+const authSlice=createSlice({name:'auth',initialState:{authenticated:sessionStorage.getItem('anomalylab.auth')==='true',role:(sessionStorage.getItem('anomalylab.role')||'Regular User') as Role},reducers:{signIn:(s,a:PayloadAction<string>)=>{s.authenticated=true;s.role=roleForEmail(a.payload);sessionStorage.setItem('anomalylab.auth','true');sessionStorage.setItem('anomalylab.role',s.role)},changeRole:(s,a:PayloadAction<Role>)=>{s.role=a.payload;sessionStorage.setItem('anomalylab.role',s.role)},signOut:s=>{s.authenticated=false;sessionStorage.removeItem('anomalylab.auth');sessionStorage.removeItem('anomalylab.role')}}});
 export const {notify,markRead,markAllRead,clearNotifications}=notificationSlice.actions;
 export const {updateProfile}=profileSlice.actions;
 export const {updateSettings}=settingsSlice.actions;
-export const {signIn,signOut}=authSlice.actions;
+export const {signIn,signOut,changeRole}=authSlice.actions;
 export const store=configureStore({reducer:{datasets:datasetsSlice.reducer,experiments:experimentsSlice.reducer,notifications:notificationSlice.reducer,profile:profileSlice.reducer,settings:settingsSlice.reducer,auth:authSlice.reducer}});
 store.subscribe(()=>{const s=store.getState();try{localStorage.setItem(NOTIFICATIONS_KEY,JSON.stringify(s.notifications));localStorage.setItem(PROFILE_KEY,JSON.stringify(s.profile));localStorage.setItem(SETTINGS_KEY,JSON.stringify(s.settings));localStorage.setItem('anomalylab.simulateError',String(s.settings.simulateError))}catch {/* storage disabled */}});
 export type RootState=ReturnType<typeof store.getState>;export type AppDispatch=typeof store.dispatch;
