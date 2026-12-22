@@ -1,0 +1,1 @@
+import tseslint from'typescript-eslint';export default [...tseslint.configs.recommended.map(c=>({...c,files:['src/**/*.{ts,tsx}','tests/**/*.{ts,tsx}']})),{ignores:['dist/**','coverage/**','playwright-report/**']},{files:['src/**/*.{ts,tsx}','tests/**/*.{ts,tsx}'],rules:{'@typescript-eslint/no-explicit-any':'warn','@typescript-eslint/no-unused-vars':'warn'}}];
