@@ -1,0 +1,33 @@
+name: Apply AnomalyLab patch
+on:
+  push:
+    branches: [assignments-2-6]
+    paths:
+      - 'docs/.anomalylab-patch.b64'
+      - '.github/workflows/apply-patch.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Extract project changes
+        shell: bash
+        run: |
+          if test ! -f docs/.anomalylab-patch.b64; then echo "Patch not present yet"; exit 0; fi
+          base64 --decode docs/.anomalylab-patch.b64 > /tmp/anomalylab-patch.tar.xz
+          tar -xJf /tmp/anomalylab-patch.tar.xz -C .
+          rm docs/.anomalylab-patch.b64
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; else
+            git commit -m "feat: implement assignments 2-6 modules and documentation"
+            git push origin HEAD:assignments-2-6
+          fi
