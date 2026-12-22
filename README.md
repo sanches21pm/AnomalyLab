@@ -101,3 +101,41 @@ Detailed architecture: [`docs/architecture.md`](docs/architecture.md) · diagram
 ## License
 
 Educational prototype, provided for research and course demonstration. No claim is made that sample values are real scientific measurements.
+
+
+## Assignments 2–6: research frontend extensions
+
+The original Assignment 1 is preserved on the `assignment-1-baseline` branch. The `assignments-2-6` branch adds coursework-specific enhancements to the same application:
+
+| Assignment | Live module / implementation | Evidence / documentation |
+|---|---|---|
+| 2 · Performance | `#/performance`: 2k/5k/10k synthetic records, baseline vs react-window virtualization, memoization, lazy routes and React Profiler samples | `docs/assignment-2/`, Playwright benchmark artifacts |
+| 3 · Reactive routing + roles | `#/roles`, `#/roles/:role`, nested routing, protected settings, Administrator / Manager / Regular User, Redux thunks | `docs/assignment-3/routing.md` |
+| 4 · Dynamic forms | `#/application`: 4-step research submission, React Hook Form + Zod, dynamic collaborators, conditional field, debounced availability check | `docs/assignment-4/form_model.md` |
+| 5 · Automated testing | Vitest, React Testing Library + MSW, Playwright E2E, GitHub Actions reports | `docs/assignment-5/` |
+| 6 · Production | Design tokens, light/dark themes, customized Material UI components, CI and independent Next.js App Router SSG sample | `docs/design-system.md`, `apps/next-ssg/`, GitHub Actions |
+
+**Development branch:** `assignments-2-6`. **A1 snapshot:** `assignment-1-baseline`.
+
+### Commands
+
+```bash
+npm install
+npm run lint
+npm run test:coverage
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+For the Next.js SSG migration:
+```bash
+cd apps/next-ssg
+npm install
+npm run build
+npm run start
+```
+
+CI uploads coverage, Playwright screenshots/trace, benchmark JSON, and Lighthouse reports when the relevant jobs run successfully. Browse the Actions tab for actual measurements; never report synthetic F1 scores as research experiments.
+
+**Limitations and verification:** API checks and roles are client-side simulations, not secured backend behavior. Current 80% branch coverage threshold applies to the scoped business-logic modules listed in `vitest.config.ts`; this **does not certify 80% branch coverage of the complete application**. Frontend optimization benchmark results and LCP/FCP/CLS require actual browser evidence. Original Assignment 1 report still describes the initial version.

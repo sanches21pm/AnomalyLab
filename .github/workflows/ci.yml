@@ -1,17 +1,72 @@
 name: Frontend CI
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
 jobs:
-  build:
+  test-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:coverage
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+          if-no-files-found: ignore
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Show benchmark measurement evidence
+        if: always()
+        run: |
+          if test -f artifacts/profiling/measurements.json; then cat artifacts/profiling/measurements.json; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-results
+          path: |
+            playwright-report/
+            test-results/
+            artifacts/profiling/
+          if-no-files-found: ignore
+  next-ssg:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/next-ssg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Verify SSG output
+        run: |
+          test -f .next/prerender-manifest.json
+          grep -q '"/"' .next/prerender-manifest.json
+          grep -q '"/methodology"' .next/prerender-manifest.json
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser hydration and Lighthouse evaluation
+        shell: bash
+        run: |
+          mkdir -p ../../artifacts/lighthouse
+          npm run start -- -p 3100 > /tmp/next-ssg.log 2>&1 &
+          for i in {1..30}; do if curl -fsS http://127.0.0.1:3100/ >/dev/null; then break; fi; sleep 1; done
+          node scripts/verify.mjs
+          export CHROME_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")"
+          npx --yes lighthouse@12 http://127.0.0.1:3100 --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output=html --output-path=../../artifacts/lighthouse/next-ssg --quiet
+          node -e "const r=require('../../artifacts/lighthouse/next-ssg.report.json'); const a=r.audits; console.log('LIGHTHOUSE',JSON.stringify({performance:r.categories.performance.score,LCP:a['largest-contentful-paint'].numericValue,FCP:a['first-contentful-paint'].numericValue,CLS:a['cumulative-layout-shift'].numericValue},null,2))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-ssg
+          path: artifacts/lighthouse/
+          if-no-files-found: ignore
